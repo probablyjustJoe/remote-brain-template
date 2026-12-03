@@ -4,4 +4,6 @@ description: Unresolved questions the owner is working through, with the project
 updated: YYYY-MM-DD
 ---
 
-- remote-brain · Which AI assistants should get write access?
+<!--
+Format: - project · the question
+-->

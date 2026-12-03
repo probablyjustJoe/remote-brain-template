@@ -1,6 +1,6 @@
 ---
 name: example-project
-description: Template for a project file — status, decisions and open questions for one ongoing project. Rename or delete.
+description: Example project file. Copy it into active/projects/ and rename it; files in examples/ are never treated as memory.
 updated: YYYY-MM-DD
 ---
 

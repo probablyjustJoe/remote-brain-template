@@ -4,6 +4,8 @@ description: Decisions the owner has made, newest first, with date and the proje
 updated: YYYY-MM-DD
 ---
 
-<!-- Format: - YYYY-MM-DD · project · decision. Rejected ideas get a line too, so no model suggests them again. -->
-
-- YYYY-MM-DD · remote-brain · Started Remote Brain from the template.
+<!--
+Format, one line per decision, newest first:
+- YYYY-MM-DD · project · the decision, in the owner's words where possible
+Rejected ideas get a line too ("Rejected: ..."), so no model suggests them again.
+-->

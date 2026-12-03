@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Look for credentials and likely customer data before (or after) they land in Git.
 
-PROTOCOL.md: never store credentials or customer information. This is a backstop for
+PROTOCOL.md: never store credentials or other people's confidential data. This is a backstop for
 that rule, not a replacement: it catches known formats, not everything.
 
   python3 scripts/check_sensitive.py            # every tracked file (CI)

@@ -25,7 +25,8 @@ def commit():
 def files():
     found = []
     for area in APPROVED:
-        found += sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / area).rglob("*.md"))
+        found += sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / area).rglob("*.md")
+                        if p.name != "README.md")  # folder guides aren't memory
     return FIRST + [f for f in found if f not in FIRST]
 
 

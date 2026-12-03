@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write reports/changes/YYYY-MM-DD.md: every autonomous change, from commit trailers.
+"""Write reports/changes/YYYY-MM-DD.md: every logged change, from commit trailers.
 
 Reports only. It never changes memory or proposals. See WRITING.md, "The daily change log".
 Run from the repo root:  python3 scripts/build_changelog.py [days-to-rebuild]
@@ -15,9 +15,11 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "reports" / "changes"
 APPROVED = ("memory/", "active/", "work/")
-AUTONOMY_START = "2000-01-01"  # set to the date you turned autonomy on, if not from the start
+AUTONOMY_START = "2000-01-01"  # earliest date to report on
 SEP, END = "\x1f", "\x1e"
-PAUSED = re.compile(r"^\*\*Autonomy: paused\.\*\*\s*$", re.M)  # the switch line only
+ON = re.compile(r"^\*\*Autonomy: on\.\*\*\s*$", re.M)  # the switch line only
+PAUSED = re.compile(r"^\*\*Autonomy: paused\.\*\*\s*$", re.M)
+AUTH = ("autonomous", "approved", "proposal")  # RB-Auth values; missing counts as autonomous
 
 
 def git(*args):
@@ -33,28 +35,37 @@ def field(body, name):
     return " ".join(m.group(1).split()) if m else ""
 
 
+def switch(text):
+    """Fail closed: autonomy is on only if the exact `on` line is present and `paused` is not."""
+    if PAUSED.search(text):
+        return "paused"
+    if ON.search(text):
+        return "on"
+    return "unknown (treated as paused)"
+
+
 def paused_at(sha):
-    """True if PROTOCOL.md said `Autonomy: paused` as of this commit's parent."""
+    """True unless PROTOCOL.md clearly said `Autonomy: on` as of this commit's parent."""
     try:
         text = git("show", f"{sha}^:PROTOCOL.md")
     except subprocess.CalledProcessError:
-        return False
-    return bool(PAUSED.search(text))
+        return True
+    return switch(text) != "on"
 
 
 def autonomy_status():
     text = (ROOT / "PROTOCOL.md").read_text() if (ROOT / "PROTOCOL.md").exists() else ""
-    return "paused" if PAUSED.search(text) else "on"
+    return switch(text)
 
 
 def commits(since=AUTONOMY_START):
     """All commits since `since`, oldest first, with trailers and touched files."""
     log = git("log", "--reverse", f"--since={since}T00:00:00", "--name-only",
-              f"--format={END}%H{SEP}%cI{SEP}%B{SEP}")
+              f"--format={END}%H{SEP}%P{SEP}%cI{SEP}%B{SEP}")
     out = []
     for chunk in log.split(END)[1:]:
-        sha, date, body, files = chunk.split(SEP, 3)
-        out.append({"sha": sha, "date": date[:10], "body": body.strip(), "rb": trailers(body),
+        sha, parents, date, body, files = chunk.split(SEP, 4)
+        out.append({"sha": sha, "root": not parents.strip(), "date": date[:10], "body": body.strip(), "rb": trailers(body),
                     "subject": body.strip().splitlines()[0] if body.strip() else "",
                     "files": [f for f in files.split("\n") if f.strip()]})
     return out
@@ -66,7 +77,8 @@ def changes(all_commits):
     for c in all_commits:
         cid = c["rb"].get("RB-Change")
         if not cid:
-            if any(f.startswith(APPROVED) for f in c["files"]):
+            # A repository's first commit (e.g. "Use this template") is setup, not a memory change.
+            if not c["root"] and any(f.startswith(APPROVED) for f in c["files"]):
                 unlogged.append(c)
             continue
         grouped.setdefault(cid, []).append(c)
@@ -83,7 +95,10 @@ def changes(all_commits):
             "by": first["rb"].get("RB-By"),
             "sensitive": first["rb"].get("RB-Sensitive", "").lower() == "yes",
             "basis_kind": first["rb"].get("RB-Basis", "?"),
-            "while_paused": any(paused_at(c["sha"]) for c in cs)
+            "auth": first["rb"].get("RB-Auth", "autonomous").lower(),
+            "while_paused": first["rb"].get("RB-Auth", "autonomous").lower() == "autonomous"
+                            and any(f.startswith(APPROVED) for c in cs for f in c["files"])
+                            and any(paused_at(c["sha"]) for c in cs)
                             and first["rb"].get("RB-Type") not in ("governance", "revert"),
         }
     # Mark changes that were later undone or corrected, and by whom.
@@ -113,7 +128,7 @@ def area(files):
 
 
 def entry(ch):
-    lines = [f"- **{ch['subject']}** · `{ch['id']}` · {ch['model']} · {ch['type']}"]
+    lines = [f"- **{ch['subject']}** · `{ch['id']}` · {ch['model']} · {ch['type']} · {ch['auth']}"]
     if ch["sensitive"]:
         # Sensitive: don't copy the reasoning or the owner's words into another file. The commit has them.
         lines.append("  - Sensitive: details are in the commit and the file, not repeated here")
@@ -138,7 +153,7 @@ def write_day(day, day_changes, day_unlogged):
     undo = [c for c in day_changes if c["type"] == "revert" or c["corrects"]]
     paused = [c for c in day_changes if c["while_paused"]]
     missing = [c for c in day_changes if c["type"] not in ("revert", "governance")
-               and not c["sensitive"] and (not c["basis"] or c["basis_kind"] not in ("verbatim", "endorsed"))]
+               and c["auth"] != "proposal" and not c["sensitive"] and (not c["basis"] or c["basis_kind"] not in ("verbatim", "endorsed"))]
     overlap = overlaps(day_changes)
     routine = [c for c in day_changes if c not in flag + undo + paused + missing]
     proposals = open_proposals()
@@ -146,7 +161,8 @@ def write_day(day, day_changes, day_unlogged):
     exceptions = []
     exceptions += [f"- **Unlogged commit** `{c['sha'][:7]}` ({c['subject']}): " + ", ".join(
         f"`{f}`" for f in c["files"]) for c in day_unlogged]
-    exceptions += [f"- **Made while autonomy was paused:** `{c['id']}` ({c['model']})" for c in paused]
+    exceptions += [f"- **Autonomous change while autonomy was off:** `{c['id']}` ({c['model']})" for c in paused]
+    exceptions += [f"- **Unknown RB-Auth value:** `{c['id']}` ({c['auth']})" for c in day_changes if c["auth"] not in AUTH]
     exceptions += [f"- **Same file, two models:** `{f}`: " + ", ".join(f"`{i}`" for _, i in v)
                    + ". Check neither overwrote the other." for f, v in sorted(overlap.items())]
     exceptions += [f"- **Missing or unmarked basis:** `{c['id']}` ({c['model']})" for c in missing]
@@ -202,7 +218,8 @@ def measurement(today, window):
     """Counts for the weekly digest: autonomous changes and how many were undone/corrected."""
     since = (today - datetime.timedelta(days=window)).isoformat()
     all_changes, unlogged = changes(commits(max(since, AUTONOMY_START)))
-    auto = [c for c in all_changes.values() if c["type"] not in ("revert", "governance") and not c["corrects"]]
+    auto = [c for c in all_changes.values() if c["type"] not in ("revert", "governance") and not c["corrects"]
+            and c["auth"] == "autonomous"]
     rows = collections.defaultdict(lambda: [0, 0, 0])  # changes, by owner, by audit
     for c in auto:
         by_owner = any("by owner" in f for f in c.get("fate", []))

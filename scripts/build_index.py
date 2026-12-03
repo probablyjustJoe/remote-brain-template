@@ -28,7 +28,7 @@ SECTIONS = [
     ("Not approved: evidence and pending changes", lambda p: p.startswith(("research/", "proposals/"))),
     ("Setup and tools", lambda p: p.startswith(("instructions/", "exports/", "reports/", "scripts/"))),
 ]
-SKIP = ("tests/", "archive/", ".github/")
+SKIP = ("tests/", "archive/", ".github/", "examples/")
 
 
 def describe(path):

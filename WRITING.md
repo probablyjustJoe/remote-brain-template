@@ -75,6 +75,11 @@ anything that needs judgment is proposed.
 
 ## Tiers of delegated authority
 
+**These tiers apply only while `PROTOCOL.md` says `**Autonomy: on.**`** Remote Brain ships paused.
+While paused (or if the switch can't be read), every change goes to `proposals/`. The one exception:
+applying a specific change the owner has explicitly approved in conversation, committed with
+`RB-Auth: approved`.
+
 Pick the tier by the change's highest-risk feature. If unsure between two tiers, use the stricter one.
 
 ### Act: change it, log it
@@ -120,7 +125,7 @@ Same basis rules as Act, but the change matters more if it's wrong:
 - `PROTOCOL.md`, this file, `instructions/`, `.github/`, `scripts/check_sensitive.py`, `scripts/hooks/`
 - Permissions, access, tokens, connectors, branch rules
 - The tier boundaries and how outcomes are measured
-- Turning autonomy back on after the owner paused it. Pausing is always allowed.
+- Turning autonomy on. Only the owner's explicit instruction does this. Pausing is always allowed.
 
 For these, a model drafts the change (on a branch or as a proposal) and the owner approves it in
 conversation. After they approve, the model may apply exactly what they approved.
@@ -161,12 +166,17 @@ RB-Model: claude
 RB-Type: correct
 RB-Tier: act
 RB-Basis: verbatim
+RB-Auth: approved
 ```
 
 - `RB-Type`: `add`, `correct`, `remove`, `archive`, `reorganize`, `maintain`, `revert`, or `governance`
 - `RB-Tier`: `act` or `flag`
 - `RB-Change`: `YYYYMMDD-<model>-<slug>`, unique per change
 - `RB-Basis`: `verbatim` or `endorsed` (see Authority, rule 1)
+- `RB-Auth`: how the change was authorized. `approved` = the owner explicitly approved this specific
+  change; `autonomous` = made under the tiers while autonomy was on; `proposal` = adds or updates a
+  file in `proposals/` only. A missing value counts as `autonomous`. The daily log flags any
+  `autonomous` change to approved files made while autonomy was off.
 - `RB-Sensitive: yes` on changes about health, money, legal matters, or other people's private
   lives. For these, keep the subject line to the topic ("add: health update"), and make `Basis:`
   a pointer, not a quote ("owner, 2026-11-26, Claude chat"). The fact lives in its file
@@ -212,7 +222,7 @@ leave them off.
 every push and daily. It puts exceptions first, so on a normal day the top line reads **"Nothing
 new needs you."**
 
-1. **Needs a look:** unlogged commits to approved files, changes made while autonomy was paused,
+1. **Needs a look:** unlogged commits to approved files, autonomous changes made while autonomy was off,
    files two models changed the same day, and changes with a missing or unmarked basis
 2. **Flagged changes**
 3. **Undone or corrected**
@@ -257,7 +267,8 @@ change, so a model proposes it and the owner decides:
 
 ## Proposals
 
-Proposals are now for decisions that need the owner (the Propose and owner-only tiers). Create one file
+While autonomy is paused, every change is a proposal. While it's on, proposals are for decisions that
+need the owner (the Propose and owner-only tiers). Create one file
 per decision in `proposals/`, named `YYYY-MM-DD-<source>-<short-slug>.md`:
 
 ```markdown
@@ -279,8 +290,8 @@ The exact change if they say yes. Quote the lines for corrections and removals.
 What the owner said, in their words, and what makes it uncertain.
 ```
 
-When the owner decides, the model that hears their decision applies it (as an Act change citing the
-proposal) or deletes the proposal, and records the decision in `active/decisions.md` when it's a
+When the owner decides, the model that hears their decision applies it (citing the proposal,
+with `RB-Auth: approved`; this works whether autonomy is on or paused) or deletes the proposal, and records the decision in `active/decisions.md` when it's a
 decision. Rejected proposals that settled a question get one line in `active/decisions.md` too
 ("Rejected: ..."), so later models don't suggest the same thing again.
 
