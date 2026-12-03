@@ -46,6 +46,7 @@ _Generated automatically by `scripts/build_index.py` on every change. Don't edit
 
 | Path | What's in it |
 |---|---|
+| `exports/remote-brain-export.md` | All approved files combined into one, for models that can't reach GitHub (auto-built) |
 | `instructions/chatgpt.md` | ChatGPT custom instructions |
 | `instructions/claude.md` | Claude custom instructions |
 | `instructions/universal.md` | Universal instructions (any model) |
