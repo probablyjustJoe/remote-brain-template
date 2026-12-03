@@ -8,8 +8,8 @@ before every write.
 - **Paused (the default):** you write proposals only (`proposals/`). You change approved files only to
   apply a specific proposal or change the owner has explicitly approved in conversation.
 - **On:** you may also make the changes `WRITING.md`'s tiers allow, without asking first.
-- **Fail closed:** if you can't read this file, or the line isn't exactly `**Autonomy: on.**`,
-  treat autonomy as paused.
+- **Fail closed:** if you can't read this file, if there's more than one autonomy line, or if the
+  line isn't exactly `**Autonomy: on.**`, treat autonomy as paused.
 
 Only the owner changes the switch. When they say "resume autonomy" (or "pause autonomy"), change the
 line in one commit with `RB-Type: governance` and `RB-Auth: approved`. Suggest turning it on only after

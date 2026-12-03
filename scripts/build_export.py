@@ -6,6 +6,7 @@ instructions/universal.md. Run from the repo root:  python3 scripts/build_export
 """
 import datetime
 import pathlib
+import re
 import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -44,8 +45,8 @@ def main():
         "- Everything below is **approved** (from `memory/`, `active/`, and `work/`).",
         "- Unapproved proposals, research notes, and test data are **not** included.",
         "- This is a read-only snapshot. To suggest a change, give the owner a proposal in the",
-        "  format described in the instructions he gave you; don't edit this file.",
-        "- If something here conflicts with what the owner tells you now, the owner wins. Tell him what differs.",
+        "  format described in the instructions they gave you; don't edit this file.",
+        "- If something here conflicts with what the owner tells you now, the owner wins. Tell them what differs.",
         "",
         "## Contents",
         "",
@@ -57,7 +58,16 @@ def main():
     # Only rewrite when the content changed, so the build time and commit don't churn.
     def body(t):
         return "\n".join(l for l in t.splitlines() if not l.startswith("Snapshot of the owner's approved"))
-    if OUT.exists() and body(OUT.read_text()) == body(text):
+    def same_repo(t):
+        # A copy made from the template carries the template's commit id; rebuild so the
+        # snapshot line describes this repository instead.
+        m = re.search(r"from commit `([0-9a-f]{7,40})`", t)
+        if not m:
+            return False
+        return subprocess.run(["git", "cat-file", "-e", m.group(1) + "^{commit}"], cwd=ROOT,
+                              capture_output=True).returncode == 0
+    old = OUT.read_text() if OUT.exists() else ""
+    if old and body(old) == body(text) and same_repo(old):
         print("Export unchanged.")
         return
     OUT.parent.mkdir(exist_ok=True)

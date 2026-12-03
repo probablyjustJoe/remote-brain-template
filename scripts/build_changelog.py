@@ -35,12 +35,17 @@ def field(body, name):
     return " ".join(m.group(1).split()) if m else ""
 
 
+DECLARATION = re.compile(r"^\W*autonomy\W*:", re.I | re.M)  # any line that looks like the switch
+
+
 def switch(text):
-    """Fail closed: autonomy is on only if the exact `on` line is present and `paused` is not."""
-    if PAUSED.search(text):
-        return "paused"
+    """Fail closed: on only if there is exactly one switch line and it is exactly `**Autonomy: on.**`."""
+    if len(DECLARATION.findall(text)) != 1:
+        return "unknown (treated as paused)"
     if ON.search(text):
         return "on"
+    if PAUSED.search(text):
+        return "paused"
     return "unknown (treated as paused)"
 
 
